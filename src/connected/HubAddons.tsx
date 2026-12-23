@@ -1,17 +1,37 @@
 import {useEffect,useState,type FormEvent} from 'react';
 import {listAdminAddonRequests,noAddons,requestAddon,reviewAddon,watchAddonRequests,watchAddons,type AddonKind,type AddonRequest,type Addons} from '../firebase/hubAddons';
+import {requireUser} from '../firebase/hubCloud';
 import type {QueryDocumentSnapshot} from 'firebase/firestore';
 const gb=(n:number)=>String(n/1000000000)+' GB';
 export function HubAddons({uid,approved}:{uid:string;approved:boolean}){
  const [entitlement,setEntitlement]=useState<Addons|null>(null),[requests,setRequests]=useState<AddonRequest[]>([]),[kind,setKind]=useState<AddonKind>('storage'),[size,setSize]=useState(5),[status,setStatus]=useState(''),[bad,setBad]=useState(false),[busy,setBusy]=useState(false);
+ const [backupService,setBackupService]=useState<{status:'loading'|'ready'|'unavailable';used?:number;quota?:number;canUpload?:boolean}>({status:'loading'});
  useEffect(()=>{
  let alive=true;const fail=(e:Error)=>{if(alive){setBad(true);setStatus(e.message);}};
  const a=watchAddons(uid,items=>{if(alive)setEntitlement(items);},fail),b=watchAddonRequests(uid,items=>{if(alive)setRequests(items);},fail);
  return()=>{alive=false;a();b();};
  },[uid]);
+ useEffect(()=>{
+  let live=true;
+  const controller=new AbortController();
+  if(!entitlement?.backupBytes){setBackupService({status:'unavailable'});return;}
+  setBackupService({status:'loading'});
+  void (async()=>{
+   try{
+    const token=await requireUser(uid).getIdToken();
+    const response=await fetch('/api/studio/audio',{headers:{Authorization:'Bearer '+token,Accept:'application/json'},cache:'no-store',redirect:'error',signal:controller.signal});
+    if(!response.ok)throw Error('Backup service unavailable');
+    const data=await response.json() as {usedBytes?:number;quotaBytes?:number;canUpload?:boolean};
+    if(typeof data.usedBytes!=='number'||typeof data.quotaBytes!=='number'||typeof data.canUpload!=='boolean')throw Error('Backup quota not returned');
+    if(live)setBackupService({status:'ready',used:data.usedBytes,quota:data.quotaBytes,canUpload:data.canUpload});
+   }catch{if(live)setBackupService({status:'unavailable'});}
+  })();
+  return()=>{live=false;controller.abort();};
+ },[uid,entitlement?.backupBytes,approved]);
  async function submit(e:FormEvent){e.preventDefault();setBusy(true);setStatus('');setBad(false);try{await requestAddon(uid,kind,size);setStatus('Aanvraag geregistreerd. De beheerder beoordeelt deze handmatig.');}catch(e){setBad(true);setStatus(e instanceof Error?e.message:'Aanvraag niet bevestigd.');}finally{setBusy(false);}}
  return <div className="hub-subcard"><h2>Extra opslag en cloud back-up</h2><p>Losse aanvragen worden door de beheerder beoordeeld. Een aanvraag is geen betaling en geeft niet automatisch toegang.</p>
  {entitlement?<dl className="hub-facts"><dt>Extra opslag vrijgegeven</dt><dd>{gb(entitlement.storageBytes)}</dd><dt>Back-upbundel vrijgegeven</dt><dd>{gb(entitlement.backupBytes)}</dd></dl>:<p role="status">Bundelrechten controleren…</p>}
+ {entitlement&&entitlement.backupBytes>0&&<p role="status">{backupService.status==='ready'?('Back-upservice: '+(backupService.canUpload?'actief':'alleen ophalen')+' · '+((backupService.used??0)/1000000000).toFixed(2)+' / '+((backupService.quota??0)/1000000000).toFixed(2)+' GB gebruikt'):backupService.status==='loading'?'Back-upservice controleren…':'De toegekende bundel is geregistreerd, maar de audio-opslag is nog niet bereikbaar.'}</p>}
  {approved&&<form className="hub-form" onSubmit={submit}><label>Bundeltype<select value={kind} onChange={e=>setKind(e.target.value as AddonKind)}><option value="storage">Extra opslag</option><option value="backup">Cloud back-up</option></select></label><label>Omvang<select value={size} onChange={e=>setSize(Number(e.target.value))}>{[5,8,16,32].map(n=><option key={n} value={n}>{n} GB</option>)}</select></label><button className="hub-primary" disabled={busy} type="submit">Aanvraag versturen</button></form>}
  <ul className="hub-list">{requests.map(r=><li key={r.id}><span>{r.kind==='backup'?'Cloud back-up':'Extra opslag'} · {r.gb} GB</span><strong>{r.status==='pending'?'Wacht op beoordeling':r.status==='approved'?'Goedgekeurd':'Afgewezen'}</strong></li>)}</ul>{status&&<p role={bad?'alert':'status'} className={bad?'hub-error':''}>{status}</p>}</div>;
 }
