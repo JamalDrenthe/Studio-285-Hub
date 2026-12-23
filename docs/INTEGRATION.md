@@ -21,3 +21,5 @@ The existing Studio-285-Hub repository stays the source of the member applicatio
 
 ## Development verification
 The isolated demo-studio285 emulator uses local fixture identities only, never production customers. The DAW rules tests verify private content, participant queries and anti-spoofing, split consent and atomic add-on approval. Use the local browser regression scripts in this repository alongside the emulator; the signed-out build has been inspected at 320, 390, 768 and 1440 pixels. Keep production credentials and raw reference assets out of the build.
+
+Two-account browser run passed: isolated username authentication, persisted private notes, actual bidirectional artist chat, private rights record isolation, two independent split consents, canonical project isolation and editable profile. All four Firestore rules test groups passed including atomic add-on approvals. The Hub now launches same-origin DAW links, including an opaque Vocal document selection; the companion DAW provides an explicit recall confirmation. Combined route/session tests remain a release gate.

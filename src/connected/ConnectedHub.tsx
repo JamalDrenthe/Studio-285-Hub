@@ -19,7 +19,18 @@ import { HubIntegrations } from './HubIntegrations';
 import { HubAddons, HubAddonsAdmin } from './HubAddons';
 
 const LANDING = 'https://studio285.jamaldrenthe.com/';
-const DAW = 'https://studio.jamaldrenthe.com/';
+const DAW = '/';
+function StudioLink({href,className,children}:{href:string;className?:string;children:ReactNode}){
+ const [blocked,setBlocked]=useState(false);
+ return <><a href={href} className={className} target="_blank" rel="noopener noreferrer" onClick={e=>{
+   if(e.metaKey||e.ctrlKey||e.shiftKey||e.altKey||e.button!==0)return;
+   e.preventDefault();
+   const target=new URL(href,location.origin);
+   if(target.origin!==location.origin)return;
+   const child=window.open(target.pathname+target.search,'_blank');
+   if(child){try{child.opener=null;}catch{}setBlocked(false);}else setBlocked(true);
+ }}>{children}</a>{blocked&&<span role="alert">Sta pop-ups toe om de studiosessie te behouden.</span>}</>;
+}
 type Tab = 'overview'|'projects'|'presets'|'drive'|'feed'|'voice'|'account'|'billing'|'admin'|'notes'|'chat'|'vault'|'integrations';
 type Status = 'loading'|'ready'|'error';
 type Loaded<T> = { status:Status; value:T; error?:string };
@@ -75,8 +86,8 @@ function DataStatus({state,children}:{state:Loaded<unknown>;children:ReactNode})
 }
 function ItemList({state,kind}:{state:Loaded<StudioItem[]>;kind:'session'|'preset'}){
   return <DataStatus state={state}><ul className="hub-list">
-    {state.value.filter(i=>kind==='session'?i.kind==='session':i.kind==='preset'||i.kind==='vocal'||i.kind==='master').map(i=><li key={i.id}><div><strong>{i.name||'Naamloos'}</strong><p>{i.kind} · {fmt(i.createdAt)}</p></div><a href={DAW} target="_blank" rel="noopener noreferrer">Open Studio</a></li>)}
-  </ul>{state.value.filter(i=>kind==='session'?i.kind==='session':i.kind==='preset'||i.kind==='vocal'||i.kind==='master').length===0&&<p>Geen {kind==='session'?'cloudprojecten':'mixpresets'} gevonden.</p>}<p className="hub-muted">Maximaal 25 recente items per cloudlijst. Kies je opgeslagen item in Vocal Studio.</p></DataStatus>;
+    {state.value.filter(i=>kind==='session'?i.kind==='session':i.kind==='preset'||i.kind==='vocal'||i.kind==='master').map(i=><li key={i.id}><div><strong>{i.name||'Naamloos'}</strong><p>{i.kind} · {fmt(i.createdAt)}</p></div><StudioLink href={i.kind==='session'||i.kind==='preset'?DAW+'?hubProject='+encodeURIComponent(i.id):DAW}>Open Studio</StudioLink></li>)}
+  </ul>{state.value.filter(i=>kind==='session'?i.kind==='session':i.kind==='preset'||i.kind==='vocal'||i.kind==='master').length===0&&<p>Geen {kind==='session'?'cloudprojecten':'mixpresets'} gevonden.</p>}<p className="hub-muted">Maximaal 25 recente items per cloudlijst. Open een Vocal Studio project of preset en bevestig het laden. Mix presets blijven beschikbaar in de native presetkiezer.</p></DataStatus>;
 }
 function ProfileForm({uid,profile}:{uid:string;profile:AccountProfile}){
   const [form,setForm]=useState({firstName:profile.firstName,lastName:profile.lastName,artistName:profile.artistName,phone:profile.phone});
@@ -142,8 +153,8 @@ function MemberHub({user}:{user:User}){
   return <div className="hub-shell" data-hub-account={uid}>
     <header className="hub-header"><a className="hub-brand" href="/hub/"><JDLogo size={38}/><div><strong>JD STUDIO 285</strong><small>MEMBER HUB</small></div></a><div className="hub-header-actions">
       <span className="hub-pill">{displayPlan}</span>
-      <a className="hub-button" href={DAW} target="_blank" rel="noopener noreferrer">Vocal Studio <ExternalLink size={14}/></a>
-      <a className="hub-button" href={DAW+'?production'} target="_blank" rel="noopener noreferrer">Production <ExternalLink size={14}/></a>
+      <StudioLink className="hub-button" href={DAW}>Vocal Studio <ExternalLink size={14}/></StudioLink>
+      <StudioLink className="hub-button" href={DAW+'?production'}>Production <ExternalLink size={14}/></StudioLink>
       <button className="hub-button" disabled={recording} onClick={()=>void signOutHub()}><LogOut size={17}/> Uitloggen</button>
     </div></header>
     <div className="hub-body">
@@ -154,7 +165,7 @@ function MemberHub({user}:{user:User}){
         {tab==='overview'&&<>
           <section className="glass-panel hub-card"><span className="hub-eyebrow">JOUW STUDIO</span><h1>Welkom, {name}</h1><p>Je gebruikt hetzelfde Firebase account als in de DAW.</p>
           <div className="hub-metrics"><article><small>Account</small><strong>{displayPlan}</strong></article><article><small>Recente cloudprojecten</small><strong>{itemCount(projects)}</strong></article><article><small>Recente mixpresets</small><strong>{itemCount(presets)}</strong></article></div></section>
-          <section className="glass-panel hub-card"><h2>Jouw werkruimtes</h2><div className="hub-actions"><a className="hub-primary" href={DAW} target="_blank" rel="noopener noreferrer">Vocal Studio</a><a className="hub-button" href={DAW+'?production'} target="_blank" rel="noopener noreferrer">Production</a><button className="hub-button" onClick={()=>choose('projects')}>Projecten</button></div><p>Open de DAW in een apart tabblad zodat een lopende sessie open kan blijven.</p></section>
+          <section className="glass-panel hub-card"><h2>Jouw werkruimtes</h2><div className="hub-actions"><StudioLink className="hub-primary" href={DAW}>Vocal Studio</StudioLink><StudioLink className="hub-button" href={DAW+'?production'}>Production</StudioLink><button className="hub-button" onClick={()=>choose('projects')}>Projecten</button></div><p>Open de DAW in een apart tabblad zodat een lopende sessie open kan blijven.</p></section>
           <section className="glass-panel hub-card"><h2>Recente cloudprojecten</h2><ItemList state={projects} kind="session"/></section>
         </>}
         {tab==='projects'&&<section className="glass-panel hub-card"><h1>Projecten</h1><ItemList state={projects} kind="session"/></section>}
