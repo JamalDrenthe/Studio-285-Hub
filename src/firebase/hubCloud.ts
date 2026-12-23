@@ -34,7 +34,16 @@ export async function signInPassword(username: string, password: string, remembe
   const bare = cleaned.replace(/@users\.studio285\.app$/, '');
   if (!/^[a-z0-9._-]{3,24}$/.test(bare) || /^__.*__$|^[.]|[.]$|[.][.]/.test(bare)) throw Error('Vul je Studio gebruikersnaam in.');
   await setPersistence(hubAuth, remember ? browserLocalPersistence : browserSessionPersistence);
-  return signInWithEmailAndPassword(hubAuth, bare + '@users.studio285.app', password);
+  const credential=await signInWithEmailAndPassword(hubAuth, bare + '@users.studio285.app', password);
+  try {
+    const mapping=await firestore.getDoc(firestore.doc(hubDb,'usernames',bare));
+    if(hubAuth.currentUser?.uid!==credential.user.uid||mapping.data()?.uid!==credential.user.uid)
+      throw Error('De Studio gebruikersnaam is niet aan dit account gekoppeld.');
+    return credential;
+  }catch(error){
+    if(hubAuth.currentUser?.uid===credential.user.uid)await signOut(hubAuth).catch(()=>{});
+    throw error;
+  }
 }
 export async function signInGoogle(remember: boolean) {
   await setPersistence(hubAuth, remember ? browserLocalPersistence : browserSessionPersistence);
@@ -89,6 +98,28 @@ export function watchItems(uid: string, name: 'vocalV2' | 'mixPresets', success:
     if(hubAuth.currentUser?.uid!==uid)return;
     success(snap.docs.map(row=>({ id:row.id,name:str(row.data().name),kind:str(row.data().kind),createdAt:date(row.data().createdAt) })));
   }, error => { if(hubAuth.currentUser?.uid===uid)failure(error); });
+}
+// Google users may request a membership with their existing verified UID.
+// Registration does not grant paid access and cannot replace another profile.
+export async function registerGoogleProfile(uid:string,input:{username:string;firstName:string;lastName:string;artistName:string;phone:string;plan:Plan}) {
+ const account=requireUser(uid);
+ const token=await account.getIdTokenResult();
+ requireUser(uid);
+ if(token.signInProvider!=='google.com'||token.claims.email_verified!==true||typeof token.claims.email!=='string')throw Error('Gebruik je geverifieerde Google account.');
+ const username=input.username.trim().toLowerCase();
+ const next={firstName:input.firstName.trim(),lastName:input.lastName.trim(),artistName:input.artistName.trim(),phone:input.phone.trim(),plan:input.plan};
+ if(!/^[a-z0-9._-]{3,24}$/.test(username)||/^__.*__$|^[.]|[.]$|[.][.]/.test(username)||!next.firstName||!next.lastName||next.firstName.length>80||next.lastName.length>80||next.artistName.length>80||next.phone.length>40||!plan(next.plan))throw Error('Controleer je profielgegevens.');
+ await firestore.runTransaction(hubDb,async transaction=>{
+   requireUser(uid);
+   const nameRef=firestore.doc(hubDb,'usernames',username),ref=own(uid,'profile','account');
+   const [mapping,previous]=await Promise.all([transaction.get(nameRef),transaction.get(ref)]);
+   requireUser(uid);
+   if(mapping.exists())throw Error('Deze gebruikersnaam is al in gebruik.');
+   if(previous.exists())throw Error('Je Studio profiel bestaat al.');
+   transaction.set(nameRef,{uid,createdAt:firestore.serverTimestamp()});
+   transaction.set(ref,{username,...next,email:token.claims.email,createdAt:firestore.serverTimestamp(),updatedAt:firestore.serverTimestamp()});
+ });
+ requireUser(uid);
 }
 export async function updateProfile(uid: string, next: Pick<AccountProfile,'firstName'|'lastName'|'artistName'|'phone'>, expectedVersion: number | null) {
   requireUser(uid);

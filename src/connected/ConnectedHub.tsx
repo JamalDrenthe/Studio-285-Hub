@@ -4,7 +4,7 @@ import type { User } from 'firebase/auth';
 import { JDLogo } from '../components/visuals/JDLogo';
 import {
   activeMembership, firestore, hubAuth, hubDb, noMembership, planLabel, sampleIncludedGB, signInGoogle, signInPassword, signOutHub,
-  updateProfile, verifiedOwner, watchItems, watchMembership, watchProfile, watchUser, type AccountProfile, type Membership, type StudioItem,
+  registerGoogleProfile, updateProfile, verifiedOwner, watchItems, watchMembership, watchProfile, watchUser, type AccountProfile, type Membership, type StudioItem, type Plan,
 } from '../firebase/hubCloud';
 import { mountMusicDrive } from './legacy/music-drive.mjs';
 import { mountArtistNetwork } from './legacy/artist-network.mjs';
@@ -88,6 +88,19 @@ function ItemList({state,kind}:{state:Loaded<StudioItem[]>;kind:'session'|'prese
   return <DataStatus state={state}><ul className="hub-list">
     {state.value.filter(i=>kind==='session'?i.kind==='session':i.kind==='preset'||i.kind==='vocal'||i.kind==='master').map(i=><li key={i.id}><div><strong>{i.name||'Naamloos'}</strong><p>{i.kind} · {fmt(i.createdAt)}</p></div><StudioLink href={i.kind==='session'||i.kind==='preset'?DAW+'?hubProject='+encodeURIComponent(i.id):DAW}>Open Studio</StudioLink></li>)}
   </ul>{state.value.filter(i=>kind==='session'?i.kind==='session':i.kind==='preset'||i.kind==='vocal'||i.kind==='master').length===0&&<p>Geen {kind==='session'?'cloudprojecten':'mixpresets'} gevonden.</p>}<p className="hub-muted">Maximaal 25 recente items per cloudlijst. Open een Vocal Studio project of preset en bevestig het laden. Mix presets blijven beschikbaar in de native presetkiezer.</p></DataStatus>;
+}
+function GoogleProfileForm({user}:{user:User}){
+ const names=(user.displayName??'').trim().split(/\s+/);
+ const [form,setForm]=useState({username:'',firstName:names[0]??'',lastName:names.slice(1).join(' '),artistName:'',phone:'',plan:'starter' as Plan});
+ const [busy,setBusy]=useState(false),[error,setError]=useState('');
+ async function submit(e:FormEvent){e.preventDefault();setBusy(true);setError('');try{await registerGoogleProfile(user.uid,form);}catch(e){setError(err(e));}finally{setBusy(false);}}
+ if(!user.emailVerified||!user.providerData.some(p=>p.providerId==='google.com'))return <p>Je Studio profiel is niet beschikbaar. Meld je opnieuw aan met een geverifieerd account.</p>;
+ return <><h2>Studio profiel aanvragen</h2><p>Je Google account blijft je inlogmethode. Een aangevraagd abonnement wordt pas actief na goedkeuring door de beheerder.</p><form className="hub-form" onSubmit={submit}>
+ <label>E-mailadres<input type="email" readOnly value={user.email??''}/></label>
+ <label>Gebruikersnaam<input required maxLength={24} minLength={3} value={form.username} onChange={e=>setForm(v=>({...v,username:e.target.value}))}/></label>
+ {(['firstName','lastName','artistName','phone'] as const).map((key,i)=><label key={key}>{['Voornaam','Achternaam','Artiestennaam','Telefoonnummer'][i]}<input required={i<2} maxLength={i===3?40:80} value={form[key]} onChange={e=>setForm(v=>({...v,[key]:e.target.value}))}/></label>)}
+ <label>Gewenst abonnement<select aria-label="Gewenst abonnement" value={form.plan} onChange={e=>setForm(v=>({...v,plan:e.target.value as Plan}))}>{(['starter','pro','studio'] as const).map(p=><option key={p} value={p}>{planLabel[p]}</option>)}</select></label>
+ <button className="hub-primary" disabled={busy} type="submit">Profiel aanvragen</button>{error&&<p role="alert" className="hub-error">{error}</p>}</form></>;
 }
 function ProfileForm({uid,profile}:{uid:string;profile:AccountProfile}){
   const [form,setForm]=useState({firstName:profile.firstName,lastName:profile.lastName,artistName:profile.artistName,phone:profile.phone});
@@ -173,7 +186,7 @@ function MemberHub({user}:{user:User}){
         {tab==='drive'&&<section className="glass-panel hub-card"><h1>Music Drive</h1><EmbeddedModule kind="drive" uid={uid} approved={approved} owner={owner} recordingChanged={setRecording}/></section>}
         {tab==='feed'&&<section className="glass-panel hub-card"><h1>Quantum Feed</h1><EmbeddedModule kind="feed" uid={uid} approved={approved} owner={owner} recordingChanged={setRecording}/></section>}
         {tab==='voice'&&<section className="glass-panel hub-card"><h1>VoiceNotes</h1><EmbeddedModule kind="voice" uid={uid} approved={approved} owner={owner} recordingChanged={setRecording}/></section>}
-        {tab==='account'&&<section className="glass-panel hub-card"><h1>Account & beveiliging</h1><DataStatus state={profile}>{profile.value?<ProfileForm key={profile.value.updatedAt??uid} uid={uid} profile={profile.value}/>:<p>Dit Google account heeft geen apart Studio aanmeldprofiel.</p>}</DataStatus>
+        {tab==='account'&&<section className="glass-panel hub-card"><h1>Account & beveiliging</h1><DataStatus state={profile}>{profile.value?<ProfileForm key={profile.value.updatedAt??uid} uid={uid} profile={profile.value}/>:<GoogleProfileForm user={user}/>}</DataStatus>
           <p>Identiteit: {user.providerData.some(p=>p.providerId==='google.com')?'Google':'Studio gebruikersnaam'}</p><p>E-mailadres: {profile.value?.email||(!user.email?.endsWith('@users.studio285.app')?user.email:null)||'Niet ingesteld'}</p></section>}
         {tab==='billing'&&<section className="glass-panel hub-card"><h1>Lidmaatschap & opslag</h1><DataStatus state={membership}><dl className="hub-facts"><dt>Toegang</dt><dd>{displayPlan}</dd><dt>Aangevraagd pakket</dt><dd>{profile.value?.plan?planLabel[profile.value.plan]:'Niet geregistreerd'}</dd><dt>Geldig t/m</dt><dd>{fmt(membership.value.expiresAt)}</dd>{approved&&!owner&&membership.value.plan&&<><dt>Inbegrepen sampleopslag</dt><dd>{sampleIncludedGB[membership.value.plan]} GB</dd></>}</dl></DataStatus>
           <HubAddons uid={uid} approved={approved}/><p>Werkelijk cloudverbruik en factuurgegevens worden pas weergegeven zodra de beveiligde backend deze kan leveren.</p><a href={LANDING+'prijzen'}>Studio prijzen bekijken</a></section>}
