@@ -1,0 +1,382 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+@property --glow-angle {
+  syntax: "<angle>";
+  initial-value: 0deg;
+  inherits: false;
+}
+
+@property --beam-pos {
+  syntax: "<percentage>";
+  initial-value: 15%;
+  inherits: false;
+}
+
+@keyframes studio-glow-rotate {
+  0% {
+    --glow-angle: 0deg;
+  }
+  100% {
+    --glow-angle: 360deg;
+  }
+}
+
+@keyframes studio-beam-drift {
+  0% {
+    --beam-pos: 12%;
+  }
+  50% {
+    --beam-pos: 88%;
+  }
+  100% {
+    --beam-pos: 12%;
+  }
+}
+
+@keyframes studio-ambient-breathe {
+  0%,
+  100% {
+    opacity: 0.55;
+  }
+  50% {
+    opacity: 0.92;
+  }
+}
+
+:root {
+  --s285-bg-deep: #060913;
+  --s285-bg-surface: rgba(13, 20, 38, 0.78);
+  --s285-bg-elevated: rgba(9, 15, 30, 0.88);
+  --s285-border: rgba(255, 255, 255, 0.08);
+  --s285-cyan: #22D3EE;
+  --s285-blue: #3B82F6;
+  --s285-violet: #A855F7;
+  --s285-gold: #F5B731;
+  --s285-emerald: #10B981;
+  color-scheme: dark;
+}
+
+html,
+body {
+  background-color: #060913;
+  color: #F8FAFC;
+  font-family: var(--font-sans);
+  overflow-x: hidden;
+}
+
+/* Cosmic nebula fixed backdrop */
+.studio-nebula-bg {
+  background-color: #060913;
+  background-image:
+    radial-gradient(ellipse 60% 50% at 12% 8%, rgba(34, 211, 238, 0.12) 0%, transparent 62%),
+    radial-gradient(ellipse 55% 48% at 88% 18%, rgba(168, 85, 247, 0.16) 0%, transparent 64%),
+    radial-gradient(ellipse 45% 42% at 50% 92%, rgba(59, 130, 246, 0.09) 0%, transparent 68%),
+    linear-gradient(180deg, #060913 0%, #0B1121 55%, #070A13 100%);
+  background-attachment: fixed;
+}
+
+@layer components {
+  /* Glassmorphism cards with 3D perspective depth, continuous moving neon glow border & sweeping edge bloom */
+  .glass-panel {
+    position: relative;
+    isolation: isolate;
+    --tilt-x: 0deg;
+    --tilt-y: 0deg;
+    --tilt-z: 0px;
+    --glare-x: 50%;
+    --glare-y: 0%;
+    --glare-opacity: 0;
+    transform-style: preserve-3d;
+    transform: perspective(1050px) rotateX(var(--tilt-x)) rotateY(var(--tilt-y)) translateZ(var(--tilt-z));
+    background: linear-gradient(
+      155deg,
+      rgba(16, 24, 44, 0.84) 0%,
+      rgba(11, 17, 34, 0.8) 52%,
+      rgba(15, 20, 39, 0.84) 100%
+    );
+    backdrop-filter: blur(22px);
+    -webkit-backdrop-filter: blur(22px);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    box-shadow:
+      0 12px 38px rgba(0, 0, 0, 0.5),
+      0 0 28px -12px rgba(34, 211, 238, 0.18),
+      inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    transition:
+      transform 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+      box-shadow 0.35s ease,
+      border-color 0.35s ease;
+  }
+
+  .glass-panel[data-glow3d="framer"] {
+    transform: none;
+    transition: box-shadow 0.35s ease, border-color 0.35s ease;
+  }
+
+  /* Rotating traveling neon border light */
+  .glass-panel::before {
+    content: "";
+    position: absolute;
+    inset: -1px;
+    border-radius: inherit;
+    padding: 1.3px;
+    background: conic-gradient(
+      from var(--glow-angle),
+      rgba(34, 211, 238, 0.76) 0deg,
+      rgba(59, 130, 246, 0.34) 48deg,
+      rgba(255, 255, 255, 0.06) 115deg,
+      rgba(168, 85, 247, 0.72) 185deg,
+      rgba(245, 183, 49, 0.3) 235deg,
+      rgba(255, 255, 255, 0.06) 300deg,
+      rgba(34, 211, 238, 0.76) 360deg
+    );
+    -webkit-mask:
+      linear-gradient(#fff 0 0) content-box,
+      linear-gradient(#fff 0 0);
+    -webkit-mask-composite: xor;
+    mask-composite: exclude;
+    animation: studio-glow-rotate 8s linear infinite;
+    pointer-events: none;
+    z-index: 2;
+    opacity: 0.8;
+    transition: opacity 0.3s ease, filter 0.3s ease;
+  }
+
+  /* Drifting top-edge nebula light bloom + interactive 3D specular glare */
+  .glass-panel::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background:
+      radial-gradient(
+        280px circle at var(--glare-x) var(--glare-y),
+        rgba(34, 211, 238, calc(0.15 * var(--glare-opacity))) 0%,
+        rgba(168, 85, 247, calc(0.08 * var(--glare-opacity))) 45%,
+        transparent 72%
+      ),
+      radial-gradient(
+        270px 115px at var(--beam-pos) 0%,
+        rgba(34, 211, 238, 0.17) 0%,
+        rgba(168, 85, 247, 0.08) 46%,
+        transparent 78%
+      ),
+      radial-gradient(
+        240px 120px at calc(100% - var(--beam-pos)) 100%,
+        rgba(168, 85, 247, 0.12) 0%,
+        transparent 75%
+      );
+    animation:
+      studio-beam-drift 10.5s ease-in-out infinite,
+      studio-ambient-breathe 6.2s ease-in-out infinite;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .glass-panel > * {
+    position: relative;
+    z-index: 1;
+  }
+
+  .glass-panel:hover {
+    box-shadow:
+      0 18px 48px rgba(0, 0, 0, 0.6),
+      0 0 38px -8px rgba(34, 211, 238, 0.28),
+      0 0 26px -10px rgba(168, 85, 247, 0.24),
+      inset 0 1px 0 rgba(255, 255, 255, 0.13);
+  }
+
+  .glass-panel:hover::before {
+    opacity: 1;
+    filter: brightness(1.24);
+  }
+
+  /* Organic phase staggering across sibling cards */
+  .glass-panel:nth-child(2n)::before,
+  .glass-panel:nth-child(2n)::after {
+    animation-delay: -2.8s;
+  }
+
+  .glass-panel:nth-child(3n)::before,
+  .glass-panel:nth-child(3n)::after {
+    animation-delay: -5.4s;
+  }
+
+  .glass-panel:nth-child(5n)::before,
+  .glass-panel:nth-child(5n)::after {
+    animation-delay: -7.1s;
+  }
+
+  /* Hero glow variant for primary focus cards */
+  .glass-panel-hero {
+    box-shadow:
+      0 16px 52px rgba(0, 0, 0, 0.58),
+      0 -6px 36px -12px rgba(34, 211, 238, 0.36),
+      0 0 44px -14px rgba(168, 85, 247, 0.26),
+      inset 0 1px 0 rgba(34, 211, 238, 0.24);
+  }
+
+  .glass-panel-hero::before {
+    padding: 1.5px;
+    opacity: 0.95;
+    animation-duration: 6.8s;
+  }
+
+  /* Subcards with gentler 3D tilt and moving edge glow */
+  .glass-subcard {
+    position: relative;
+    isolation: isolate;
+    --tilt-x: 0deg;
+    --tilt-y: 0deg;
+    --tilt-z: 0px;
+    transform-style: preserve-3d;
+    transform: perspective(900px) rotateX(var(--tilt-x)) rotateY(var(--tilt-y)) translateZ(var(--tilt-z));
+    background: rgba(9, 15, 30, 0.85);
+    border: 1px solid rgba(255, 255, 255, 0.075);
+    transition:
+      transform 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+      border-color 0.25s ease,
+      box-shadow 0.25s ease,
+      background-color 0.25s ease;
+  }
+
+  .glass-subcard:hover {
+    box-shadow: 0 12px 28px rgba(0, 0, 0, 0.48), 0 0 22px -8px rgba(34, 211, 238, 0.22);
+  }
+
+  .glass-subcard::before {
+    content: "";
+    position: absolute;
+    inset: -1px;
+    border-radius: inherit;
+    padding: 1px;
+    background: conic-gradient(
+      from var(--glow-angle),
+      rgba(34, 211, 238, 0.42) 0deg,
+      rgba(255, 255, 255, 0.03) 90deg,
+      rgba(168, 85, 247, 0.38) 180deg,
+      rgba(255, 255, 255, 0.03) 270deg,
+      rgba(34, 211, 238, 0.42) 360deg
+    );
+    -webkit-mask:
+      linear-gradient(#fff 0 0) content-box,
+      linear-gradient(#fff 0 0);
+    -webkit-mask-composite: xor;
+    mask-composite: exclude;
+    animation: studio-glow-rotate 11s linear infinite;
+    pointer-events: none;
+    opacity: 0.56;
+    transition: opacity 0.25s ease;
+  }
+
+  .glass-subcard:hover::before {
+    opacity: 1;
+  }
+
+  .glass-subcard:nth-child(2n)::before {
+    animation-delay: -4s;
+  }
+
+  .glass-subcard:nth-child(3n)::before {
+    animation-delay: -8s;
+  }
+}
+
+/* Respect user Reduced Motion setting */
+[data-reduced-motion="true"] .glass-panel,
+[data-reduced-motion="true"] .glass-subcard {
+  transform: none !important;
+}
+
+[data-reduced-motion="true"] .glass-panel::before,
+[data-reduced-motion="true"] .glass-panel::after,
+[data-reduced-motion="true"] .glass-subcard::before {
+  animation: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .glass-panel::before,
+  .glass-panel::after,
+  .glass-subcard::before {
+    animation: none;
+  }
+}
+
+.jd-gradient-text {
+  background: linear-gradient(90deg, #22D3EE 0%, #3B82F6 52%, #A855F7 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.jd-gold-glow {
+  box-shadow: 0 0 24px rgba(245, 183, 49, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.15);
+}
+
+.jd-cyan-glow {
+  box-shadow: 0 0 24px rgba(34, 211, 238, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+
+/* Custom sleek dark scrollbars */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(148, 163, 184, 0.22) transparent;
+}
+
+*::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+*::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.22);
+  border-radius: 9999px;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background: rgba(34, 211, 238, 0.4);
+}
+
+/* Custom range inputs for studio audio sliders */
+input[type="range"].studio-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  background: rgba(255, 255, 255, 0.12);
+  height: 5px;
+  border-radius: 9999px;
+  outline: none;
+}
+
+input[type="range"].studio-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 9999px;
+  background: #F8FAFC;
+  border: 2px solid #22D3EE;
+  box-shadow: 0 0 10px rgba(34, 211, 238, 0.55);
+  cursor: pointer;
+}
+
+input[type="range"].studio-slider::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border-radius: 9999px;
+  background: #F8FAFC;
+  border: 2px solid #22D3EE;
+  box-shadow: 0 0 10px rgba(34, 211, 238, 0.55);
+  cursor: pointer;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}

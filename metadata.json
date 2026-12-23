@@ -1,0 +1,6 @@
+{
+  "name": "Studio 285 Member Hub",
+  "description": "Member Hub, VoiceNotes, Knowledge OS, Quantum Feed, Rechtenkluis en Accountcentrum voor JD Studio 285.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
