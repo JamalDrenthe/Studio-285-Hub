@@ -24,7 +24,9 @@ with sync_playwright() as p:
   assert page.evaluate('document.documentElement.scrollWidth <= innerWidth+1')
   return ctx,page
  def tab(page,name):
+  page.get_by_role('button',name='Hub menu openen').click()
   page.get_by_role('navigation',name='Hub navigatie').get_by_role('button',name=name,exact=True).click()
+  assert not page.get_by_role('dialog',name='Member Hub').is_visible()
  a_ctx,a=login('hub-alpha');b_ctx,c=login('hub-beta',1363)
  # Two actual separate authenticated emulator browser contexts, same project.
  tab(a,'Knowledge OS');a.get_by_role('button',name='Nieuwe notitie').wait_for()
