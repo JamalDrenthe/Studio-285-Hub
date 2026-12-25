@@ -17,6 +17,7 @@ import './connected.css';
 import { HubNotesView, HubChatView, HubVaultView } from './HubFeatures';
 import { HubIntegrations } from './HubIntegrations';
 import { HubAddons, HubAddonsAdmin } from './HubAddons';
+import { launchHubProject, type ProjectMode } from './projectLaunch';
 
 const LANDING = 'https://studio285.jamaldrenthe.com/';
 const DAW = '/';
@@ -84,10 +85,27 @@ function DataStatus({state,children}:{state:Loaded<unknown>;children:ReactNode})
   if(state.status==='error')return <p role="alert" className="hub-error">Gegevens konden niet laden. {state.error}</p>;
   return <>{children}</>;
 }
-function ItemList({state,kind}:{state:Loaded<StudioItem[]>;kind:'session'|'preset'}){
+function ProjectActions({uid,item}:{uid:string;item:StudioItem}){
+  const [failure,setFailure]=useState('');
+  function launch(mode:ProjectMode){
+    setFailure('');
+    try{launchHubProject(uid,item.id,item.kind==='session'?'session':'preset',mode);}
+    catch(e){setFailure(err(e));}
+  }
+  const title=item.name||'Naamloos';
+  return <div className="hub-project-actions">
+    <button className="hub-button" type="button" aria-label={'Open '+title+' in Vocal Studio'} onClick={()=>launch('vocal')}>Vocal Studio <ExternalLink size={14} aria-hidden="true"/></button>
+    {item.kind==='session'&&<button className="hub-button" type="button" aria-label={'Open '+title+' in Production'} onClick={()=>launch('production')}>Production <ExternalLink size={14} aria-hidden="true"/></button>}
+    {failure&&<p role="alert" className="hub-error">{failure}</p>}
+  </div>;
+}
+function ItemList({state,kind,uid,nativeMix=false}:{state:Loaded<StudioItem[]>;kind:'session'|'preset';uid:string;nativeMix?:boolean}){
+  const matching=state.value.filter(i=>kind==='session'?i.kind==='session':i.kind==='preset'||i.kind==='vocal'||i.kind==='master');
   return <DataStatus state={state}><ul className="hub-list">
-    {state.value.filter(i=>kind==='session'?i.kind==='session':i.kind==='preset'||i.kind==='vocal'||i.kind==='master').map(i=><li key={i.id}><div><strong>{i.name||'Naamloos'}</strong><p>{i.kind} · {fmt(i.createdAt)}</p></div><StudioLink href={i.kind==='session'||i.kind==='preset'?DAW+'?hubProject='+encodeURIComponent(i.id):DAW}>Open Studio</StudioLink></li>)}
-  </ul>{state.value.filter(i=>kind==='session'?i.kind==='session':i.kind==='preset'||i.kind==='vocal'||i.kind==='master').length===0&&<p>Geen {kind==='session'?'cloudprojecten':'mixpresets'} gevonden.</p>}<p className="hub-muted">Maximaal 25 recente items per cloudlijst. Open een Vocal Studio project of preset en bevestig het laden. Mix presets blijven beschikbaar in de native presetkiezer.</p></DataStatus>;
+    {matching.map(i=><li key={i.id}><div><strong>{i.name||'Naamloos'}</strong><p>{i.kind} · {fmt(i.createdAt)}</p></div>
+      {!nativeMix&&(i.kind==='session'||i.kind==='preset')?<ProjectActions uid={uid} item={i}/>:<StudioLink href={DAW}>Open presetkiezer</StudioLink>}
+    </li>)}
+  </ul>{matching.length===0&&<p>Geen {kind==='session'?'cloudprojecten':'mixpresets'} gevonden.</p>}<p className="hub-muted">Maximaal 25 recente items per cloudlijst. Projecten openen direct in de gekozen werkruimte, in een nieuw tabblad. Vocal-presets openen een nieuwe Vocal-sessie; overige mixpresets blijven beschikbaar in de native presetkiezer.</p></DataStatus>;
 }
 function GoogleProfileForm({user}:{user:User}){
  const names=(user.displayName??'').trim().split(/\s+/);
@@ -197,10 +215,10 @@ function MemberHub({user}:{user:User}){
           <section className="glass-panel hub-card"><span className="hub-eyebrow">JOUW STUDIO</span><h1>Welkom, {name}</h1><p>Je gebruikt hetzelfde Firebase account als in de DAW.</p>
           <div className="hub-metrics"><article><small>Account</small><strong>{displayPlan}</strong></article><article><small>Recente cloudprojecten</small><strong>{itemCount(projects)}</strong></article><article><small>Recente mixpresets</small><strong>{itemCount(presets)}</strong></article></div></section>
           <section className="glass-panel hub-card"><h2>Jouw werkruimtes</h2><div className="hub-actions"><StudioLink className="hub-primary" href={DAW}>Vocal Studio</StudioLink><StudioLink className="hub-button" href={DAW+'?production'}>Production</StudioLink><button className="hub-button" onClick={()=>choose('projects')}>Projecten</button></div><p>Open de DAW in een apart tabblad zodat een lopende sessie open kan blijven.</p></section>
-          <section className="glass-panel hub-card"><h2>Recente cloudprojecten</h2><ItemList state={projects} kind="session"/></section>
+          <section className="glass-panel hub-card"><h2>Recente cloudprojecten</h2><ItemList state={projects} kind="session" uid={uid}/></section>
         </>}
-        {tab==='projects'&&<section className="glass-panel hub-card"><h1>Projecten</h1><ItemList state={projects} kind="session"/></section>}
-        {tab==='presets'&&<section className="glass-panel hub-card"><h1>Presets</h1><h2>Vocal Studio</h2><ItemList state={projects} kind="preset"/><h2>Mix presets</h2><ItemList state={presets} kind="preset"/></section>}
+        {tab==='projects'&&<section className="glass-panel hub-card"><h1>Projecten</h1><ItemList state={projects} kind="session" uid={uid}/></section>}
+        {tab==='presets'&&<section className="glass-panel hub-card"><h1>Presets</h1><h2>Vocal Studio</h2><ItemList state={projects} kind="preset" uid={uid}/><h2>Mix presets</h2><ItemList state={presets} kind="preset" uid={uid} nativeMix/></section>}
         {tab==='drive'&&<section className="glass-panel hub-card"><h1>Music Drive</h1><EmbeddedModule kind="drive" uid={uid} approved={approved} owner={owner} recordingChanged={setRecording}/></section>}
         {tab==='feed'&&<section className="glass-panel hub-card"><h1>Quantum Feed</h1><EmbeddedModule kind="feed" uid={uid} approved={approved} owner={owner} recordingChanged={setRecording}/></section>}
         {tab==='voice'&&<section className="glass-panel hub-card"><h1>VoiceNotes</h1><EmbeddedModule kind="voice" uid={uid} approved={approved} owner={owner} recordingChanged={setRecording}/></section>}

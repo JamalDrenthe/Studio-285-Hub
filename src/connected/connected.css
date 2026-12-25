@@ -57,3 +57,6 @@ html:has(.hub-menu[open]){overflow:hidden}
 .hub-chat-list{display:grid;gap:8px;list-style:none;padding:0;max-height:420px;overflow:auto}
 .hub-chat-list li{justify-self:start;max-width:90%;padding:10px 12px;border:1px solid var(--hub-line);border-radius:12px;background:#152034}
 .hub-chat-list li[data-self=true]{justify-self:end;background:#0b3640;border-color:#1a5866}
+.hub-project-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px;max-width:100%;min-width:0}
+.hub-project-actions svg{flex-shrink:0}
+.hub-project-actions .hub-error{flex-basis:100%}
