@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { BookOpen, CreditCard, Disc3, ExternalLink, LayoutDashboard, LogOut, Mic, Music, Radio, Shield, Sliders, User as UserIcon } from 'lucide-react';
+import { BookOpen, CreditCard, Disc3, ExternalLink, LayoutDashboard, LogOut, Menu, Mic, Music, Radio, Shield, Sliders, User as UserIcon, X } from 'lucide-react';
 import type { User } from 'firebase/auth';
 import { JDLogo } from '../components/visuals/JDLogo';
 import {
@@ -148,6 +148,18 @@ const sidebar: Array<{id:Tab,label:string,icon:typeof LayoutDashboard}>=[
 function MemberHub({user}:{user:User}){
   const uid=user.uid;
   const [tab,setTab]=useState<Tab>('overview'),[owner,setOwner]=useState(false),[ownerError,setOwnerError]=useState(''),[recording,setRecording]=useState(false);
+  const [menuOpen,setMenuOpen]=useState(false);
+  const menuDialog=useRef<HTMLDialogElement>(null),menuToggle=useRef<HTMLButtonElement>(null);
+  const openMenu=()=>{
+    if(!menuDialog.current||menuDialog.current.open)return;
+    menuDialog.current.showModal();
+    setMenuOpen(true);
+  };
+  const closeMenu=()=>menuDialog.current?.close();
+  const onMenuClosed=()=>{
+    setMenuOpen(false);
+    menuToggle.current?.focus({preventScroll:true});
+  };
   const profile=useData(uid,null,watchProfile),membership=useData(uid,noMembership,watchMembership);
   const projects=useData(uid,[],watchProjects),presets=useData(uid,[],watchPresets);
   const [now,setNow]=useState(Date.now());
@@ -164,14 +176,20 @@ function MemberHub({user}:{user:User}){
   const choose=(id:Tab)=>{if(recording)return;if(id==='admin'&&!owner)return;setTab(id);};
   const itemCount=(data:Loaded<StudioItem[]>)=>data.status==='ready'?String(data.value.length):'…';
   return <div className="hub-shell" data-hub-account={uid}>
-    <header className="hub-header"><a className="hub-brand" href="/hub/"><JDLogo size={38}/><div><strong>JD STUDIO 285</strong><small>MEMBER HUB</small></div></a><div className="hub-header-actions">
+    <header className="hub-header"><a className="hub-brand" href="/hub/"><JDLogo size={38}/><div><strong>JD STUDIO 285</strong><small>MEMBER HUB</small></div></a><button type="button" ref={menuToggle} className="hub-button hub-menu-toggle" aria-label="Hub menu openen" aria-controls="hub-menu" aria-expanded={menuOpen} aria-haspopup="dialog" onClick={openMenu}><Menu size={23} aria-hidden="true"/><span>Menu</span></button><div className="hub-header-actions">
       <span className="hub-pill">{displayPlan}</span>
       <StudioLink className="hub-button" href={DAW}>Vocal Studio <ExternalLink size={14}/></StudioLink>
       <StudioLink className="hub-button" href={DAW+'?production'}>Production <ExternalLink size={14}/></StudioLink>
       <button className="hub-button" disabled={recording} onClick={()=>void signOutHub()}><LogOut size={17}/> Uitloggen</button>
     </div></header>
     <div className="hub-body">
-      <nav className="hub-nav" aria-label="Hub navigatie">{sidebar.filter(item=>item.id!=='admin'||owner).map(({id,label,icon:Icon})=><button type="button" key={id} disabled={recording&&tab!==id} aria-current={tab===id?'page':undefined} onClick={()=>choose(id)}><Icon size={17}/>{label}</button>)}</nav>
+      <dialog id="hub-menu" ref={menuDialog} className="hub-menu" aria-labelledby="hub-menu-title" onClose={onMenuClosed} onClick={event=>{if(event.target===event.currentTarget)closeMenu();}}>
+        <div className="hub-menu-panel">
+          <div className="hub-menu-heading"><h2 id="hub-menu-title">Member Hub</h2><button type="button" className="hub-button hub-menu-close" aria-label="Hub menu sluiten" autoFocus onClick={closeMenu}><X size={23} aria-hidden="true"/></button></div>
+          {recording&&<p role="status" className="hub-muted">Stop en bewaar eerst je VoiceNote om een andere pagina te openen.</p>}
+          <nav className="hub-nav" aria-label="Hub navigatie">{sidebar.filter(item=>item.id!=='admin'||owner).map(({id,label,icon:Icon})=><button type="button" key={id} disabled={recording&&tab!==id} aria-current={tab===id?'page':undefined} onClick={()=>{choose(id);closeMenu();}}><Icon size={17} aria-hidden="true"/>{label}</button>)}</nav>
+        </div>
+      </dialog>
       <main className="hub-main">
         {recording&&<p role="status" className="hub-pill">Opname actief. Stop en bewaar eerst je VoiceNote.</p>}
         {ownerError&&<p role="alert" className="hub-error">{ownerError}</p>}
